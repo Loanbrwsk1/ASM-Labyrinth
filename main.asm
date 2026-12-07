@@ -7,16 +7,31 @@ section .data
   map_hard db "#########################",10,"#@#...#.......#.........#",10,"#.###.#.#.#####.#######.#",10,"#...#...#...........#...#",10,"###.#.#############.#.#.#",10,"#.#.#.#...#.......#.#.#.#",10,"#.#.###.#.#.#####.#.#.#.#",10,"#.#.....#...#.....#.#.#.#",10,"#.###########.#######.#.#",10,"#.....#.....#...#.....#.#",10,"#.###.#.###.###.#.#####.#",10,"#.#...#...#...#...#.....#",10,"#.#######.###.#####.#####",10,"#...........#..........S#",10,"#########################",10
   prompt_menu db "Which difficulty ?", 10, "1) Easy", 10, "2) Medium", 10, "3) Hard", 10
   LEN_PROMPT_MENU equ $ - prompt_menu
-  win_message db "You won !", 10
+  win_message db "You win !", 10
   LEN_WIN_MESSAGE equ $ - win_message
   bye_message db "Bye !", 10
   LEN_BYE_MESSAGE equ $ - bye_message
 section .bss
+  termios resb 36 ; struct termios
   action resb 1 ; buffer for actions
   menu_choice resb 1 ; buffer the map choice
 section .text
   global _start
 _start:
+  ; get current setting
+  mov rax, 16            ; sys_ioctl
+  mov rdi, 0             ; stdin
+  mov rsi, 0x5401        ; TCGETS
+  lea rdx, [termios]
+  syscall
+  ; disable ICANON (bit 1) and ECHO (bit 3) in c_lflag (offset 12)
+  and dword [termios+12], ~(2 | 8)
+  ; apply
+  mov rax, 16
+  mov rdi, 0
+  mov rsi, 0x5402        ; TCSETS
+  lea rdx, [termios]
+  syscall
 .init:
   mov rax, 1
   mov rdi, 1
@@ -124,6 +139,13 @@ _start:
   syscall
   jmp .end
 .end: ; terminate code
+  ; recover ICANON/ECHO
+  or dword [termios+12], (2 | 8)
+  mov rax, 16
+  mov rdi, 0
+  mov rsi, 0x5402
+  lea rdx, [termios]
+  syscall
   mov rax, 60
   xor rdi, rdi
   syscall
